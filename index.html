@@ -1,0 +1,434 @@
+<!DOCTYPE html>
+<html lang="kk">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AKT - Ойын Порталы</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;600;800&display=swap');
+        
+        body {
+            font-family: 'Inter', sans-serif;
+            background: radial-gradient(circle, #0f172a 0%, #000000 100%);
+            color: white;
+            min-height: 100vh;
+            overflow-x: hidden;
+        }
+
+        /* --- Memory Game Styles --- */
+        .memory-card { perspective: 1000px; cursor: pointer; }
+        .memory-card-inner {
+            position: relative; width: 100%; height: 100%;
+            transition: transform 0.6s;
+            transform-style: preserve-3d;
+        }
+        .memory-card.flip .memory-card-inner { transform: rotateY(180deg); }
+        .memory-card-front, .memory-card-back {
+            position: absolute; width: 100%; height: 100%;
+            backface-visibility: hidden; border-radius: 1rem;
+            display: flex; align-items: center; justify-content: center;
+            padding: 1rem; box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.3);
+        }
+        .memory-card-front {
+            background: linear-gradient(135deg, #3b82f6, #2563eb);
+            color: white; transform: rotateY(0deg);
+        }
+        .memory-card-back {
+            background-color: white; color: #1e293b;
+            border: 2px solid #e2e8f0; transform: rotateY(180deg);
+            font-weight: 600; font-size: 0.9rem;
+            text-align: center;
+        }
+        .matched .memory-card-back {
+            background-color: #d1fae5; border-color: #10b981; color: #065f46;
+        }
+
+        /* --- Millionaire Styles --- */
+        .hex-btn {
+            position: relative;
+            background: linear-gradient(to bottom, #000046, #1CB5E0);
+            border: 2px solid #b8860b;
+            clip-path: polygon(5% 0%, 95% 0%, 100% 50%, 95% 100%, 5% 100%, 0% 50%);
+            transition: all 0.3s ease;
+            cursor: pointer;
+        }
+        .hex-btn:hover:not(.disabled) {
+            background: linear-gradient(to bottom, #1CB5E0, #000046);
+            border-color: #ffd700;
+            box-shadow: 0 0 15px rgba(255, 215, 0, 0.5);
+        }
+        .hex-btn.selected { background: linear-gradient(to bottom, #b46b00, #ff8c00); border-color: #ffffff; }
+        .hex-btn.correct { background: linear-gradient(to bottom, #006400, #00ff00); border-color: #ffffff; animation: blink-correct 0.3s alternate 3; }
+        .hex-btn.wrong { background: linear-gradient(to bottom, #8b0000, #ff0000); border-color: #ffffff; }
+        .hex-btn.disabled { cursor: not-allowed; opacity: 0.9; }
+        .hex-btn.hidden-text span { visibility: hidden; }
+
+        @keyframes blink-correct {
+            0% { background: linear-gradient(to bottom, #006400, #00ff00); }
+            100% { background: linear-gradient(to bottom, #b8860b, #ffd700); }
+        }
+
+        .prize-item.active { background-color: #b8860b; color: black; font-weight: bold; border-radius: 4px; }
+        .prize-item.safe { color: #ffd700; }
+        
+        .game-section { display: none; }
+        .game-section.active { display: flex; }
+    </style>
+</head>
+<body class="min-h-screen">
+
+    <!-- Басты Мәзір -->
+    <div id="main-menu" class="game-section active flex-col items-center justify-center p-6 min-h-screen">
+        <h1 class="text-5xl md:text-7xl font-black text-center mb-2 bg-clip-text text-transparent bg-gradient-to-r from-blue-400 to-purple-500">
+            ICT-GAME
+        </h1>
+        <div class="mb-10 text-center">
+            <p class="text-gray-400 text-lg md:text-xl">Білім мен ойын бір жерде!</p>
+            <p class="text-blue-400 font-semibold mt-2 tracking-wide text-xl">Қадырғажы Нұрайлым ВТ-401</p>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-8 max-w-4xl w-full mb-12">
+            <!-- Memory Game Card -->
+            <div onclick="switchView('memory')" class="group relative overflow-hidden rounded-3xl bg-slate-800 border-2 border-slate-700 p-8 hover:border-blue-500 transition-all cursor-pointer transform hover:-translate-y-2 shadow-2xl">
+                <h3 class="text-3xl font-bold mb-4">Офис Шебері</h3>
+                <p class="text-gray-400 mb-6">Word және Excel дағдыларын есте сақтау арқылы тексеріңіз.</p>
+                <span class="inline-flex items-center text-blue-400 font-semibold group-hover:gap-2 transition-all">
+                    Ойнау <svg class="w-5 h-5 ml-1" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 8l4 4m0 0l-4 4m4-4H3"/></svg>
+                </span>
+            </div>
+
+            <!-- Millionaire Card -->
+            <div onclick="switchView('millionaire')" class="group relative overflow-hidden rounded-3xl bg-slate-800 border-2 border-slate-700 p-8 hover:border-yellow-500 transition-all cursor-pointer transform hover:-translate-y-2 shadow-2xl">
+                <h3 class="text-3xl font-bold mb-4">Миллионер</h3>
+                <p class="text-gray-400 mb-6">Информатика пәні бойынша біліміңді сынап, миллионер атан!</p>
+                <span class="inline-flex items-center text-yellow-400 font-semibold group-hover:gap-2 transition-all">
+                    Ойнау <svg class="w-5 h-5 ml-1" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 8l4 4m0 0l-4 4m4-4H3"/></svg>
+                </span>
+            </div>
+        </div>
+        
+        <footer class="text-slate-600 text-sm italic">
+            © 2026 Барлық құқықтар қорғалған
+        </footer>
+    </div>
+
+    <!-- 1. ОФИС ШЕБЕРІ -->
+    <div id="memory-view" class="game-section flex-col items-center py-8 px-4 min-h-screen">
+        <div class="max-w-4xl w-full flex justify-between items-center mb-8">
+            <button onclick="switchView('menu')" class="flex items-center gap-2 text-gray-400 hover:text-white transition-colors">
+                <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M15 19l-7-7 7-7" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg> Мәзірге
+            </button>
+            <h2 class="text-2xl font-bold text-blue-400">Офис Шебері</h2>
+        </div>
+
+        <div class="flex gap-8 mb-8 bg-slate-800/50 p-6 rounded-3xl border border-slate-700">
+            <div class="text-center">
+                <p class="text-xs text-slate-500 uppercase font-bold tracking-widest">Қадам</p>
+                <p class="text-3xl font-black text-blue-500" id="moves-counter">0</p>
+            </div>
+            <div class="w-px h-12 bg-slate-700"></div>
+            <div class="text-center">
+                <p class="text-xs text-slate-500 uppercase font-bold tracking-widest">Уақыт</p>
+                <p class="text-3xl font-black text-blue-500" id="time-counter">00:00</p>
+            </div>
+        </div>
+
+        <div id="memory-board" class="grid grid-cols-2 sm:grid-cols-4 gap-4 w-full max-w-3xl mb-8"></div>
+
+        <button onclick="initMemoryGame()" class="bg-blue-600 hover:bg-blue-700 text-white font-bold py-3 px-10 rounded-full shadow-xl transition-all">
+            🔄 Жаңарту
+        </button>
+
+        <!-- Win Modal -->
+        <div id="memory-win-modal" class="hidden fixed inset-0 bg-black/90 flex items-center justify-center z-50 p-4">
+            <div class="bg-slate-800 border-2 border-blue-500 rounded-3xl p-8 max-w-md w-full text-center">
+                <h2 class="text-3xl font-black text-white mb-4">🏆 Жеңіс!</h2>
+                <div class="grid grid-cols-2 gap-4 mb-8">
+                    <div class="bg-slate-900 p-4 rounded-xl">
+                        <span class="block text-xs text-slate-500">ҚАДАМ</span>
+                        <span class="text-xl font-bold text-blue-400" id="final-moves">0</span>
+                    </div>
+                    <div class="bg-slate-900 p-4 rounded-xl">
+                        <span class="block text-xs text-slate-500">УАҚЫТ</span>
+                        <span class="text-xl font-bold text-blue-400" id="final-time">00:00</span>
+                    </div>
+                </div>
+                <button onclick="initMemoryGame()" class="w-full bg-blue-600 py-3 rounded-xl font-bold">Қайта ойнау</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 2. МИЛЛИОНЕР -->
+    <div id="millionaire-view" class="game-section flex-col min-h-screen relative">
+        <!-- Millionaire Start -->
+        <div id="mill-start-screen" class="absolute inset-0 z-40 bg-black/95 flex flex-col items-center justify-center p-6 text-center">
+            <button onclick="switchView('menu')" class="absolute top-6 left-6 flex items-center gap-2 text-gray-500 hover:text-white">
+                <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M15 19l-7-7 7-7" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg> Артқа
+            </button>
+            <div class="w-32 h-32 bg-yellow-500/20 rounded-full flex items-center justify-center mb-8 border-4 border-yellow-500 shadow-[0_0_50px_rgba(234,179,8,0.3)]">
+                <span class="text-5xl font-black text-yellow-500">₸</span>
+            </div>
+            <h2 class="text-4xl md:text-6xl font-black text-white mb-4">МИЛЛИОНЕР</h2>
+            <p class="text-slate-400 mb-12 max-w-md">АКТ пәні бойынша 10 сұраққа дұрыс жауап беріп, бас жүлдені ұтып ал!</p>
+            <button onclick="startMillionaireGame()" class="px-12 py-4 bg-gradient-to-r from-yellow-600 to-yellow-400 text-black font-black rounded-full text-xl hover:scale-105 transition-all shadow-xl">
+                ОЙЫНДЫ БАСТАУ
+            </button>
+        </div>
+
+        <!-- Millionaire Main UI -->
+        <div id="mill-game-ui" class="hidden flex-1 flex flex-col md:flex-row p-4 gap-6">
+            <div class="flex-1 flex flex-col justify-end pb-8 gap-6 relative">
+                <div class="absolute top-4 left-4 flex gap-4">
+                    <button onclick="switchView('menu')" class="w-10 h-10 rounded-full bg-slate-800 flex items-center justify-center border border-slate-700">
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M10 19l-7-7m0 0l7-7m-7 7h18" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                    </button>
+                    <button id="btn-5050" onclick="useFiftyFifty()" class="px-5 py-2 rounded-full border border-yellow-500 bg-blue-950 text-yellow-500 font-bold hover:bg-blue-900 transition-colors">50:50</button>
+                </div>
+
+                <div class="md:hidden text-center text-yellow-500 font-black text-xl mb-4" id="mill-mobile-prize">Сұрақ 1 / 100 ₸</div>
+
+                <div class="hex-btn p-8 text-center text-lg md:text-2xl font-bold cursor-default disabled min-h-[120px] flex items-center justify-center" id="mill-question">...</div>
+
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div id="ans-0" onclick="selectAnswer(0)" class="hex-btn p-5 flex items-center"><span class="text-yellow-500 font-bold mr-3">A:</span> <span id="text-0"></span></div>
+                    <div id="ans-1" onclick="selectAnswer(1)" class="hex-btn p-5 flex items-center"><span class="text-yellow-500 font-bold mr-3">B:</span> <span id="text-1"></span></div>
+                    <div id="ans-2" onclick="selectAnswer(2)" class="hex-btn p-5 flex items-center"><span class="text-yellow-500 font-bold mr-3">C:</span> <span id="text-2"></span></div>
+                    <div id="ans-3" onclick="selectAnswer(3)" class="hex-btn p-5 flex items-center"><span class="text-yellow-500 font-bold mr-3">D:</span> <span id="text-3"></span></div>
+                </div>
+            </div>
+
+            <!-- Prize Tree -->
+            <div class="hidden md:flex flex-col w-64 bg-slate-900/50 border border-yellow-600/20 rounded-3xl p-6 justify-center">
+                <div id="mill-prize-list" class="flex flex-col-reverse gap-1 font-mono text-sm"></div>
+            </div>
+        </div>
+
+        <!-- Result Screen -->
+        <div id="mill-result-screen" class="hidden absolute inset-0 bg-black/95 z-50 flex flex-col items-center justify-center p-6 text-center">
+            <h2 id="mill-res-title" class="text-5xl font-black mb-4"></h2>
+            <p id="mill-res-msg" class="text-2xl text-slate-400 mb-10"></p>
+            <button onclick="location.reload()" class="px-12 py-4 bg-blue-600 rounded-full font-black text-xl hover:bg-blue-500 transition-colors">БАСТЫ МӘЗІРГЕ</button>
+        </div>
+    </div>
+
+    <script>
+        // --- Sound Management ---
+        const sounds = {
+            flip: new Audio('https://assets.mixkit.co/active_storage/sfx/2571/2571-preview.mp3'),
+            correct: new Audio('https://assets.mixkit.co/active_storage/sfx/1435/1435-preview.mp3'),
+            wrong: new Audio('https://assets.mixkit.co/active_storage/sfx/951/951-preview.mp3'),
+            victory: new Audio('https://assets.mixkit.co/active_storage/sfx/1433/1433-preview.mp3'),
+            click: new Audio('https://assets.mixkit.co/active_storage/sfx/2568/2568-preview.mp3')
+        };
+
+        function playSound(name) {
+            const sound = sounds[name];
+            if (sound) {
+                sound.currentTime = 0;
+                sound.play().catch(e => console.log("Audio play blocked"));
+            }
+        }
+
+        // --- View Switching ---
+        function switchView(view) {
+            playSound('click');
+            document.querySelectorAll('.game-section').forEach(s => s.classList.remove('active'));
+            if(view === 'menu') {
+                document.getElementById('main-menu').classList.add('active');
+            } else if(view === 'memory') {
+                document.getElementById('memory-view').classList.add('active');
+                initMemoryGame();
+            } else if(view === 'millionaire') {
+                document.getElementById('millionaire-view').classList.add('active');
+                document.getElementById('mill-start-screen').classList.remove('hidden');
+                document.getElementById('mill-game-ui').classList.add('hidden');
+                document.getElementById('mill-result-screen').classList.add('hidden');
+            }
+        }
+
+        // --- Memory Game Logic ---
+        const memoryData = [
+            { id: 1, text: "Ctrl + C" }, { id: 1, text: "Көшіру (Copy)" },
+            { id: 2, text: "Ctrl + V" }, { id: 2, text: "Қою (Paste)" },
+            { id: 3, text: "Ctrl + S" }, { id: 3, text: "Сақтау (Save)" },
+            { id: 4, text: "Ctrl + Z" }, { id: 4, text: "Болдырмау (Undo)" },
+            { id: 5, text: "=SUM()" }, { id: 5, text: "Қосынды табу" },
+            { id: 6, text: "=AVERAGE()" }, { id: 6, text: "Орташа мән" },
+            { id: 7, text: ".docx" }, { id: 7, text: "Word құжаты" },
+            { id: 8, text: ".xlsx" }, { id: 8, text: "Excel кестесі" }
+        ];
+
+        let mCards = [], mFirst, mSecond, mLock = false, mPairs = 0, mMoves = 0, mTimer, mSeconds = 0;
+
+        function initMemoryGame() {
+            const board = document.getElementById('memory-board');
+            board.innerHTML = '';
+            document.getElementById('memory-win-modal').classList.add('hidden');
+            mCards = [...memoryData].sort(() => Math.random() - 0.5);
+            mPairs = 0; mMoves = 0; mSeconds = 0; mLock = false; mFirst = null; mSecond = null;
+            document.getElementById('moves-counter').innerText = '0';
+            document.getElementById('time-counter').innerText = '00:00';
+            clearInterval(mTimer);
+            mTimer = null;
+
+            mCards.forEach(card => {
+                const el = document.createElement('div');
+                el.className = 'memory-card aspect-square';
+                el.dataset.id = card.id;
+                el.innerHTML = `
+                    <div class="memory-card-inner w-full h-full">
+                        <div class="memory-card-front w-full h-full text-2xl font-bold">?</div>
+                        <div class="memory-card-back w-full h-full">${card.text}</div>
+                    </div>`;
+                el.addEventListener('click', flipMemoryCard);
+                board.appendChild(el);
+            });
+        }
+
+        function flipMemoryCard() {
+            if (mLock || this === mFirst || this.classList.contains('matched')) return;
+            
+            playSound('flip');
+
+            if (!mTimer) {
+                mTimer = setInterval(() => {
+                    mSeconds++;
+                    const min = Math.floor(mSeconds / 60).toString().padStart(2, '0');
+                    const sec = (mSeconds % 60).toString().padStart(2, '0');
+                    document.getElementById('time-counter').innerText = `${min}:${sec}`;
+                }, 1000);
+            }
+
+            this.classList.add('flip');
+            if (!mFirst) { mFirst = this; return; }
+            mSecond = this; mMoves++;
+            document.getElementById('moves-counter').innerText = mMoves;
+            mLock = true;
+
+            if (mFirst.dataset.id === mSecond.dataset.id) {
+                setTimeout(() => playSound('correct'), 300);
+                mFirst.classList.add('matched'); mSecond.classList.add('matched');
+                mPairs++; mFirst = null; mSecond = null; mLock = false;
+                if (mPairs === 8) {
+                    clearInterval(mTimer);
+                    playSound('victory');
+                    document.getElementById('final-moves').innerText = mMoves;
+                    document.getElementById('final-time').innerText = document.getElementById('time-counter').innerText;
+                    setTimeout(() => document.getElementById('memory-win-modal').classList.remove('hidden'), 500);
+                }
+            } else {
+                setTimeout(() => {
+                    mFirst.classList.remove('flip'); mSecond.classList.remove('flip');
+                    mFirst = null; mSecond = null; mLock = false;
+                }, 1000);
+            }
+        }
+
+        // --- Millionaire Logic ---
+        const millQuestions = [
+            { question: "Ақпараттың ең кіші өлшем бірлігі қандай?", answers: ["Байт", "Бит", "Килобайт", "Мегабайт"], correct: 1 },
+            { question: "Компьютердің «миы» деп қай құрылғыны атайды?", answers: ["RAM", "Аналық тақша", "CPU (Процессор)", "HDD"], correct: 2 },
+            { question: "MS Excel-де формула қай таңбадан басталады?", answers: ["+", "$", "=", "&"], correct: 2 },
+            { question: "Дүниежүзілік өрмек (WWW) ұғымының толық атауы?", answers: ["World Wide Web", "Web Wide World", "World Web Wide", "Work Wide Web"], correct: 0 },
+            { question: "Төмендегілердің қайсысы браузерге жатады?", answers: ["Windows 10", "Google Chrome", "Adobe Photoshop", "Microsoft Word"], correct: 1 },
+            { question: "Бұлттық технологияларға (Cloud) жататын сервис:", answers: ["Google Drive", "Notepad", "Paint", "Calculator"], correct: 0 },
+            { question: "1 Байтта неше бит бар?", answers: ["2", "8", "10", "1024"], correct: 1 },
+            { question: "Желідегі құрылғының бірегей мекенжайы?", answers: ["MAC-код", "IP-мекенжай", "Пошта индексі", "ID"], correct: 1 },
+            { question: "Киберқауіпсіздіктегі 'Фишинг' деген не?", answers: ["Антивирус", "Деректерді ұрлау", "Жылдам интернет", "Балық аулау"], correct: 1 },
+            { question: "Компьютерлердің бірінші буынында не қолданылды?", answers: ["Транзистор", "Схемалар", "Электрондық лампалар", "Чиптер"], correct: 2 }
+        ];
+
+        const millPrizes = ["100 ₸", "1 000 ₸", "5 000 ₸", "10 000 ₸", "25 000 ₸", "50 000 ₸", "100 000 ₸", "250 000 ₸", "500 000 ₸", "1 000 000 ₸"];
+        let millIdx = 0, millWait = false, mill5050Used = false, millGuaranteed = "0 ₸";
+
+        function startMillionaireGame() {
+            playSound('click');
+            document.getElementById('mill-start-screen').classList.add('hidden');
+            document.getElementById('mill-game-ui').classList.remove('hidden');
+            millIdx = 0; mill5050Used = false; millWait = false; millGuaranteed = "0 ₸";
+            const btn5050 = document.getElementById('btn-5050');
+            btn5050.classList.remove('opacity-40', 'cursor-not-allowed');
+            renderPrizeTree(); 
+            loadQuestion();
+        }
+
+        function renderPrizeTree() {
+            const list = document.getElementById('mill-prize-list');
+            list.innerHTML = '';
+            millPrizes.forEach((p, i) => {
+                const d = document.createElement('div');
+                d.className = `p-1 px-3 prize-item ${i === 4 || i === 9 ? 'safe' : ''}`;
+                d.id = `mill-prize-${i}`;
+                d.innerHTML = `<span class="inline-block w-8 text-slate-500">${i+1}</span> ${p}`;
+                list.appendChild(d);
+            });
+        }
+
+        function loadQuestion() {
+            millWait = false;
+            const q = millQuestions[millIdx];
+            document.getElementById('mill-question').innerText = q.question;
+            for(let i=0; i<4; i++) {
+                const b = document.getElementById(`ans-${i}`);
+                b.className = "hex-btn p-5 flex items-center";
+                document.getElementById(`text-${i}`).innerText = q.answers[i];
+            }
+            document.querySelectorAll('.prize-item').forEach(e => e.classList.remove('active'));
+            document.getElementById(`mill-prize-${millIdx}`).classList.add('active');
+            document.getElementById('mill-mobile-prize').innerText = `Сұрақ ${millIdx+1} / ${millPrizes[millIdx]}`;
+        }
+
+        function selectAnswer(i) {
+            if (millWait || document.getElementById(`ans-${i}`).classList.contains('hidden-text')) return;
+            millWait = true;
+            playSound('click');
+            const b = document.getElementById(`ans-${i}`);
+            b.classList.add('selected');
+            
+            setTimeout(() => {
+                const correct = millQuestions[millIdx].correct;
+                if (i === correct) {
+                    playSound('correct');
+                    b.classList.replace('selected', 'correct');
+                    if (millIdx === 4) millGuaranteed = millPrizes[4];
+                    setTimeout(() => {
+                        millIdx++;
+                        if (millIdx >= 10) {
+                            playSound('victory');
+                            showMillResult("ЖЕҢІС!", "Құттықтаймыз! Сіз 1 000 000 ₸ ұтып алдыңыз!", "text-green-500");
+                        } else loadQuestion();
+                    }, 1500);
+                } else {
+                    playSound('wrong');
+                    b.classList.replace('selected', 'wrong');
+                    document.getElementById(`ans-${correct}`).classList.add('correct');
+                    setTimeout(() => showMillResult("ОЙЫН АЯҚТАЛДЫ", `Ұтысыңыз: ${millIdx > 4 ? millGuaranteed : "0 ₸"}`, "text-red-500"), 1500);
+                }
+            }, 1500);
+        }
+
+        function useFiftyFifty() {
+            if (mill5050Used || millWait) return;
+            playSound('click');
+            mill5050Used = true;
+            document.getElementById('btn-5050').classList.add('opacity-40', 'cursor-not-allowed');
+            const correct = millQuestions[millIdx].correct;
+            let wrongs = [0,1,2,3].filter(x => x !== correct).sort(() => Math.random() - 0.5);
+            [wrongs[0], wrongs[1]].forEach(idx => document.getElementById(`ans-${idx}`).classList.add('hidden-text', 'disabled'));
+        }
+
+        function showMillResult(title, msg, cls) {
+            document.getElementById('mill-game-ui').classList.add('hidden');
+            const res = document.getElementById('mill-result-screen');
+            res.classList.remove('hidden');
+            const t = document.getElementById('mill-res-title');
+            t.innerText = title; t.className = `text-5xl font-black mb-4 ${cls}`;
+            document.getElementById('mill-res-msg').innerText = msg;
+        }
+
+        // Init
+        window.onload = () => switchView('menu');
+    </script>
+</body>
+</html>
